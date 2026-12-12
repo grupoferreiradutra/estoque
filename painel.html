@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Painel — Falta de Estoque</title>
+  <meta name="theme-color" content="#1e293b">
+  <link rel="manifest" href="painel.webmanifest">
+  <link rel="icon" href="painel-192.png">
+  <link rel="apple-touch-icon" href="painel-apple.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Painel Estoque">
+  <style>
+    :root { --bg:#f3f4f6; --card:#fff; --txt:#111827; --muted:#6b7280; --line:#e5e7eb; --pri:#1e293b;
+      --a:#b91c1c; --aBg:#fee2e2; --warn:#b45309; --ok:#15803d; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--txt);
+      font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+      padding:calc(16px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom)); }
+    main { max-width:1100px; margin:0 auto; }
+    header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+    h1 { font-size:20px; margin:0; }
+    .card { background:var(--card); border-radius:14px; padding:16px; box-shadow:0 1px 3px rgba(0,0,0,.08); margin-bottom:14px; }
+    input, select, button { font:inherit; font-size:16px; }
+    input, select { padding:9px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+    button { border:0; border-radius:8px; padding:9px 14px; background:var(--pri); color:#fff; font-weight:600; cursor:pointer; }
+    button.sec { background:#e5e7eb; color:var(--txt); }
+    button:disabled { opacity:.5; }
+    .abas { display:flex; gap:6px; margin-bottom:14px; overflow-x:auto; }
+    .abas button { background:#e5e7eb; color:var(--txt); white-space:nowrap; }
+    .abas button.on { background:var(--pri); color:#fff; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
+    .kpi { background:var(--card); border-radius:12px; padding:12px 14px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+    .kpi b { display:block; font-size:26px; font-variant-numeric:tabular-nums; }
+    .kpi span { color:var(--muted); font-size:13px; }
+    .kpi.a b { color:var(--a); } .kpi.w b { color:var(--warn); }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+    th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; }
+    tr.curvaA td { background:var(--aBg); }
+    td.num { text-align:right; font-variant-numeric:tabular-nums; }
+    .tbl { overflow-x:auto; }
+    .tag { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; font-weight:700; background:#e5e7eb; }
+    .tag.perdida { background:#fee2e2; color:var(--a); } .tag.ultima { background:#ffedd5; color:#c2410c; }
+    .tag.Pendente { background:#fef3c7; color:var(--warn); } .tag.Comprado { background:#dbeafe; color:#1d4ed8; } .tag.Resolvido { background:#dcfce7; color:var(--ok); }
+    .acoes { display:flex; gap:4px; flex-wrap:wrap; }
+    .acoes button { padding:5px 9px; font-size:13px; }
+    select.curva { padding:4px 6px; font-size:14px; font-weight:700; }
+    select.curva.vazia { border-color:var(--warn); color:var(--warn); }
+    .filtros { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+    .msg { border-radius:10px; padding:10px 12px; margin-bottom:12px; display:none; white-space:pre-line; }
+    .msg.ok { display:block; background:#dcfce7; color:var(--ok); } .msg.err { display:block; background:#fee2e2; color:var(--a); }
+    .muted { color:var(--muted); font-size:13px; }
+    .vazio { text-align:center; color:var(--muted); padding:20px; }
+    .oculto { display:none !important; }
+    #login { max-width:380px; margin:40px auto; }
+    #login input { width:100%; margin:8px 0 12px; }
+    #login button { width:100%; padding:12px; }
+  </style>
+</head>
+<body>
+<main>
+  <section class="card" id="login">
+    <h1>📊 Painel — Falta de Estoque</h1>
+    <p class="muted">Acesso da gestão.</p>
+    <div class="msg" id="msgLogin"></div>
+    <input id="senha" type="password" placeholder="Senha do painel" autocomplete="current-password">
+    <button id="btnLogin" onclick="entrar()">Entrar</button>
+  </section>
+
+  <div id="app" class="oculto">
+    <header>
+      <h1>📊 Falta de Estoque</h1>
+      <div class="acoes">
+        <a id="linkPlanilha" target="_blank" rel="noopener"><button class="sec">Abrir planilha</button></a>
+        <button class="sec" onclick="testarAviso()" id="btnAviso">Enviar aviso agora</button>
+        <button class="sec" onclick="sair()">Sair</button>
+      </div>
+    </header>
+    <div class="msg" id="msg"></div>
+    <div class="abas">
+      <button data-aba="hoje" class="on">Hoje</button>
+      <button data-aba="pend">Pendências</button>
+      <button data-aba="periodo">Semana / período</button>
+    </div>
+
+    <section id="aba-hoje">
+      <div class="kpis" id="kpis"></div>
+      <div class="card"><h3 style="margin:0 0 8px">Registros de hoje</h3><div class="tbl" id="tabHoje"></div>
+        <p class="muted" id="atualizado"></p></div>
+    </section>
+
+    <section id="aba-pend" class="oculto">
+      <div class="card">
+        <h3 style="margin:0 0 4px">Produtos pendentes de reposição</h3>
+        <p class="muted">Curva A no topo, depois os ainda sem curva (classifique-os). Marcar "Comprado" ou "Resolvido" vale para todos os registros pendentes do produto.</p>
+        <div class="tbl" id="tabPend"></div>
+      </div>
+    </section>
+
+    <section id="aba-periodo" class="oculto">
+      <div class="card">
+        <div class="filtros">
+          <label>De <input type="date" id="de"></label>
+          <label>Até <input type="date" id="ate"></label>
+          <button onclick="carregarPeriodo()">Ver</button>
+          <button class="sec" onclick="csvProdutos()">CSV por produto</button>
+          <button class="sec" onclick="csvRegistros()">CSV registros</button>
+        </div>
+        <h3 style="margin:0 0 8px">Ranking por produto</h3>
+        <div class="tbl" id="tabPeriodo"></div>
+        <h3 style="margin:18px 0 8px">Todos os registros do período</h3>
+        <div class="tbl" id="tabRegs"></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script src="config.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  let senha = memoria.get('estoque_painel') || '';
+  let periodo = null, abaAtual = 'hoje', timer = null;
+
+  function msg(id, t, tipo) { const el = $(id); el.className = 'msg' + (t ? ' ' + tipo : ''); el.textContent = t || ''; }
+  const g = (acao, d) => api(acao, Object.assign({ senha }, d || {}));
+  const tagTipo = t => `<span class="tag ${t === 'Venda perdida' ? 'perdida' : 'ultima'}">${esc(t)}</span>`;
+  const tagSt = s => `<span class="tag ${esc(s)}">${esc(s)}</span>`;
+  const dia = d => d.toISOString().slice(0, 10);
+
+  async function entrar() {
+    const s = $('senha').value || senha;
+    if (!s) return;
+    $('btnLogin').disabled = true;
+    try {
+      senha = s;
+      const r = await g('painel_entrar');
+      memoria.set('estoque_painel', s);
+      $('linkPlanilha').href = r.planilha;
+      $('login').classList.add('oculto'); $('app').classList.remove('oculto');
+      const hoje = new Date(); $('ate').value = dia(hoje); $('de').value = dia(new Date(hoje - 6 * 864e5));
+      abrir('hoje');
+    } catch (e) {
+      senha = ''; memoria.del('estoque_painel'); msg('msgLogin', e.message, 'err');
+    } finally { $('btnLogin').disabled = false; }
+  }
+  $('senha').addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
+  if (senha) entrar();
+  function sair() { memoria.del('estoque_painel'); senha = ''; location.reload(); }
+
+  document.querySelectorAll('.abas button').forEach(b => b.onclick = () => abrir(b.dataset.aba));
+  function abrir(aba) {
+    abaAtual = aba;
+    document.querySelectorAll('.abas button').forEach(b => b.classList.toggle('on', b.dataset.aba === aba));
+    ['hoje', 'pend', 'periodo'].forEach(a => $('aba-' + a).classList.toggle('oculto', a !== aba));
+    msg('msg', '');
+    if (aba === 'hoje') carregarHoje();
+    if (aba === 'pend') carregarPend();
+    if (aba === 'periodo') carregarPeriodo();
+    clearInterval(timer);
+    if (aba === 'hoje') timer = setInterval(carregarHoje, 60000);
+  }
+
+  function tabelaRegs(lista) {
+    if (!lista.length) return '<p class="vazio">Nenhum registro.</p>';
+    return `<table><tr><th>Data</th><th>Hora</th><th>Tipo</th><th>Produto</th><th>Qtd</th><th>Curva</th><th>Atendente</th><th>Obs.</th><th>Status</th></tr>` +
+      lista.map(r => `<tr class="${r.curva === 'A' ? 'curvaA' : ''}"><td>${esc(r.data)}</td><td>${esc(r.hora)}</td><td>${tagTipo(r.tipo)}</td>
+        <td><b>${esc(r.produto)}</b></td><td class="num">${r.tipo === 'Venda perdida' ? r.qtd : ''}</td><td>${esc(r.curva || '—')}</td>
+        <td>${esc(r.atendente)}</td><td>${esc(r.obs)}</td><td>${tagSt(r.status)}</td></tr>`).join('') + '</table>';
+  }
+
+  async function carregarHoje() {
+    try {
+      const d = await g('painel_hoje');
+      const t = d.totais;
+      $('kpis').innerHTML = `
+        <div class="kpi"><b>${t.hoje}</b><span>registros hoje</span></div>
+        <div class="kpi"><b>${t.perdidasHoje}</b><span>vendas perdidas hoje</span></div>
+        <div class="kpi"><b>${t.pendentes}</b><span>produtos pendentes</span></div>
+        <div class="kpi a"><b>${t.pendentesA}</b><span>curva A pendentes</span></div>
+        <div class="kpi w"><b>${t.semCurva}</b><span>pendentes sem curva</span></div>`;
+      $('tabHoje').innerHTML = tabelaRegs(d.hoje);
+      $('atualizado').textContent = 'Atualizado em ' + d.agora + ' · atualiza sozinho a cada minuto';
+    } catch (e) { msg('msg', e.message, 'err'); }
+  }
+
+  function tabelaProdutos(lista, comAcoes) {
+    if (!lista.length) return '<p class="vazio">Nada por aqui. 🎉</p>';
+    return `<table><tr><th>Produto</th><th>Curva</th><th class="num">Vendas perdidas</th><th class="num">Un. procuradas</th><th class="num">Última unid.</th><th>Último</th><th>Status</th>${comAcoes ? '<th>Ação</th>' : ''}</tr>` +
+      lista.map((x, i) => `<tr class="${x.curva === 'A' ? 'curvaA' : ''}">
+        <td><b>${esc(x.produto)}</b><div class="muted">${esc(x.atendentes)}</div></td>
+        <td><select class="curva ${x.curva ? '' : 'vazia'}" data-i="${i}" onchange="mudarCurva(this)">
+          ${['', 'A', 'B', 'C'].map(c => `<option value="${c}" ${c === x.curva ? 'selected' : ''}>${c || '?'}</option>`).join('')}</select></td>
+        <td class="num">${x.perdidas}</td><td class="num">${x.unidades}</td><td class="num">${x.ultima}</td>
+        <td>${esc(x.ultimo)}</td><td>${tagSt(x.status)}</td>
+        ${comAcoes ? `<td><div class="acoes"><button data-i="${i}" data-s="Comprado" onclick="mudarStatus(this)">Comprado</button>
+          <button class="sec" data-i="${i}" data-s="Resolvido" onclick="mudarStatus(this)">Resolvido</button></div></td>` : ''}</tr>`).join('') + '</table>';
+  }
+
+  let listaPend = [], listaAtual = [];
+  async function carregarPend() {
+    try {
+      listaPend = await g('painel_pendencias'); listaAtual = listaPend;
+      $('tabPend').innerHTML = tabelaProdutos(listaPend, true);
+    } catch (e) { msg('msg', e.message, 'err'); }
+  }
+
+  async function carregarPeriodo() {
+    try {
+      periodo = await g('painel_periodo', { de: $('de').value, ate: $('ate').value });
+      listaAtual = periodo.produtos;
+      $('tabPeriodo').innerHTML = tabelaProdutos(periodo.produtos, false);
+      $('tabRegs').innerHTML = tabelaRegs(periodo.registros);
+    } catch (e) { msg('msg', e.message, 'err'); }
+  }
+
+  async function mudarCurva(sel) {
+    const x = listaAtual[sel.dataset.i];
+    sel.disabled = true;
+    try {
+      await g('painel_curva', { produto: x.produto, curva: sel.value });
+      msg('msg', `Curva de "${x.produto}" definida como ${sel.value || '(vazia)'}.`, 'ok');
+      abaAtual === 'pend' ? carregarPend() : carregarPeriodo();
+    } catch (e) { msg('msg', e.message, 'err'); sel.disabled = false; }
+  }
+
+  async function mudarStatus(btn) {
+    const x = listaAtual[btn.dataset.i], s = btn.dataset.s;
+    const obs = s === 'Comprado' ? (prompt(`Marcar "${x.produto}" como comprado.\nObservação (opcional, ex.: fornecedor, previsão):`, '')) : '';
+    if (obs === null) return;
+    btn.disabled = true;
+    try {
+      const r = await g('painel_status', { produto: x.produto, status: s, obsGestao: obs });
+      msg('msg', `"${x.produto}": ${r.alterados} registro(s) marcados como ${s}.`, 'ok');
+      carregarPend();
+    } catch (e) { msg('msg', e.message, 'err'); btn.disabled = false; }
+  }
+
+  async function testarAviso() {
+    if (!confirm('Enviar agora o resumo para os e-mails/WhatsApp cadastrados na planilha?')) return;
+    $('btnAviso').disabled = true;
+    try {
+      const r = await g('painel_aviso');
+      msg('msg', `Aviso enviado: ${r.emails} e-mail(s), ${r.whatsapp} WhatsApp.` + (r.erros.length ? '\n' + r.erros.join('\n') : ''), r.erros.length ? 'err' : 'ok');
+    } catch (e) { msg('msg', e.message, 'err'); } finally { $('btnAviso').disabled = false; }
+  }
+
+  function baixarCsv(nome, linhas) {
+    const txt = '﻿' + linhas.map(l => l.map(c => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(';')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' }));
+    a.download = nome; a.click();
+  }
+  function csvProdutos() {
+    if (!periodo) return;
+    baixarCsv(`produtos_${periodo.de}_${periodo.ate}.csv`, [['Produto', 'Curva', 'Vendas perdidas', 'Unidades procuradas', 'Última unidade', 'Registros', 'Status', 'Último registro']]
+      .concat(periodo.produtos.map(x => [x.produto, x.curva, x.perdidas, x.unidades, x.ultima, x.registros, x.status, x.ultimo])));
+  }
+  function csvRegistros() {
+    if (!periodo) return;
+    baixarCsv(`registros_${periodo.de}_${periodo.ate}.csv`, [['Data', 'Hora', 'Atendente', 'Tipo', 'Produto', 'Quantidade', 'Observação', 'Curva', 'Status', 'Obs. da gestão']]
+      .concat(periodo.registros.map(r => [r.data, r.hora, r.atendente, r.tipo, r.produto, r.qtd, r.obs, r.curva, r.status, r.obsGestao])));
+  }
+
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
